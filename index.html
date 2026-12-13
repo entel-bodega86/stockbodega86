@@ -42,7 +42,7 @@ dialog h3{margin:12px 0 0;font-size:22px;line-height:1.15}dialog small{color:var
 <label class="ld"><b>Cargar oferta (PDF)</b><small>Oferta Móvil de Equipos con precios</small><input id="fp" type="file" accept=".pdf"></label></div></section>
 <main><div id="msg" role="status" aria-live="polite"></div><div class="kpi" id="kpi"></div>
 <div class="bar"><div class="row"><input id="q" type="search" placeholder="Buscar por código, marca o equipo"><label class="chip" style="cursor:pointer"><input type="checkbox" id="of" checked> Solo equipos en oferta</label>
-<div class="act"><button class="btn alt" id="bs">Seleccionar visibles</button><button class="btn" id="bx">Excel</button><button class="btn" id="bp">PDF</button><button class="btn" id="bi">Imagen</button></div></div>
+<div class="act"><button class="btn alt" id="bs">Seleccionar visibles</button><button class="btn alt" id="bj">Descargar datos.json</button><button class="btn" id="bx">Excel</button><button class="btn" id="bp">PDF</button><button class="btn" id="bi">Imagen</button></div></div>
 <div class="row"><em>Marca</em><span id="fb" class="row"></span></div><div class="row"><em>Stock</em><span id="fs" class="row"></span></div><div class="row"><em>Precios</em><span id="fpz" class="row"></span></div></div>
 <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
 <p class="foot" id="foot"></p></main><dialog id="dt"></dialog><div id="exp"></div>
@@ -64,7 +64,7 @@ function rows(){const q=F.q.toLowerCase();const r=S.items.filter(i=>(!F.offer||i
  r.sort((a,b)=>{const x=a[F.k],y=b[F.k];if(x==y)return(b[4]??-1)-(a[4]??-1)||(a[0]>b[0]?1:-1);if(x==null)return 1;if(y==null)return-1;return(x>y?1:-1)*F.d});return r}
 function chips(el,list,set,f){$(el).innerHTML=list.map(([v,l])=>`<button class="chip${set.has(v)?" on":""}" data-f="${f}" data-v="${v}">${esc(l)}</button>`).join("")}
 function render(){const r=rows(),c=[...F.p].sort(),all=S.items.filter(i=>i[3]!=null);
- $("#meta").textContent="Precios con IVA incluido"+(S.vig?", vigentes hasta el "+S.vig:"")+(S.date?" · Stock al "+S.date:"")+(S.upd?" · Publicado "+new Date(S.upd).toLocaleString("es-CL"):"");
+ $("#meta").textContent="Precios con IVA incluido"+(S.vig?", vigentes hasta el "+S.vig:"")+(S.date?" · Stock al "+S.date:"")+(S.upd?" · Actualizado "+new Date(S.upd).toLocaleString("es-CL"):"");
  $("#kpi").innerHTML=[[all.length,"equipos en oferta"],[all.reduce((a,i)=>a+(i[7]||0),0).toLocaleString("es-CL"),"unidades en stock real"],[all.filter(i=>i[7]===0).length,"sin stock"],[all.filter(i=>i[7]>0&&i[7]<30).length,"con stock bajo (menos de 30)"]].map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join("");
  chips("#fb",[...new Set(S.items.map(i=>i[1]))].sort().map(b=>[b,b]),F.b,"b");chips("#fs",[["r","Sin stock"],["o","Menos de 30"],["g","30 o más"]],F.s,"s");chips("#fpz",PN.map((n,i)=>[i+3,n]),F.p,"p");
  const H=[[0,"Código"],[1,"Marca"],[2,"Equipo"],...c.map(j=>[j,PN[j-3]]),[7,"Stock real"]];
@@ -109,7 +109,7 @@ async function loadPdf(f){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.
   i[2]=o.name;i[1]=o.brand;for(let j=0;j<4;j++)i[3+j]=o.p[j]});
  S.items.forEach(i=>{if(i[3]!=null&&!out[i[0]]){i[3]=i[4]=i[5]=i[6]=null;fuera++;ch.push(i[0]+" "+i[2]+": salió de la oferta")}});
  if(vig)S.vig=vig;save();render();msg("Oferta cargada: "+keys.length+" equipos con precio, "+nu+" nuevos, "+pc+" con cambio de precio, "+fuera+" fuera de oferta."+(ch.length?"":" Sin diferencias respecto a la carga anterior."),0,ch)}
-[["#fx",loadXls,"el Excel"],["#fp",loadPdf,"el PDF"]].forEach(([id,fn,n])=>$(id).onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;F.k=4;F.d=-1;busy=1;msg("Leyendo "+f.name+"…");try{await pull(1);await fn(f);const w=await push(),m=$("#msg");if(m.firstChild)m.firstChild.textContent+=" "+w}catch(x){msg("No se pudo leer "+n+": "+x.message,1)}busy=0});
+[["#fx",loadXls,"el Excel"],["#fp",loadPdf,"el PDF"]].forEach(([id,fn,n])=>$(id).onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;F.k=4;F.d=-1;busy=1;msg("Leyendo "+f.name+"…");try{await pull(1);await fn(f);S.upd=Date.now();save();render();const m=$("#msg");if(m.firstChild)m.firstChild.textContent+=" Para que todos lo vean, pulsa «Descargar datos.json» y súbelo al repositorio de GitHub."}catch(x){msg("No se pudo leer "+n+": "+x.message,1)}busy=0});
 // ---- Detalle del equipo ----
 // Fichas conocidas (gama, RAM, pantalla, batería, Starlink) por código; el resto se completa con lo que dice el nombre.
 const SP={"108376":{g:"Media-Baja",ram:"6 GB",scr:'6.6" AMOLED',bat:"5000 mAh",sl:"Apps+SMS"}};
@@ -131,13 +131,9 @@ async function snap(){const c=[...F.p].sort(),e=$("#exp");e.innerHTML=`<img src=
 $("#bi").onclick=async()=>(await snap()).toBlob(b=>dl(b,"equipos_entel_"+stamp()+".png"));
 $("#bp").onclick=async()=>{const c=await snap(),doc=new jspdf.jsPDF("p","mm","a4"),m=8,w=194,sh=Math.floor(281*c.width/w);
  for(let y=0,n=0;y<c.height;y+=sh,n++){const s=document.createElement("canvas");s.width=c.width;s.height=Math.min(sh,c.height-y);s.getContext("2d").drawImage(c,0,y,c.width,s.height,0,0,c.width,s.height);if(n)doc.addPage();doc.addImage(s.toDataURL("image/jpeg",.92),"JPEG",m,m,w,s.height*w/c.width)}doc.save("equipos_entel_"+stamp()+".pdf")};
-// ---- Datos compartidos (Netlify Function + Blobs) ----
-const API="/api/state";let busy=0;
-async function pull(force){if(busy&&!force)return;try{const r=await fetch(API,{cache:"no-store"});if(!r.ok)return;const d=await r.json();if(d&&d.items&&d.upd!==S.upd){S=d;save();render()}}catch(e){}}
-async function push(){let k=localStorage.getItem("k86")||prompt("Clave de carga (solo para quienes actualizan el dashboard):");if(!k)return"Sin clave: los cambios solo se ven en este navegador.";
- try{const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json","x-key":k},body:JSON.stringify(S)});
-  if(r.status==401){localStorage.removeItem("k86");return"Clave incorrecta: los cambios no se publicaron."}
-  if(!r.ok)return"No se pudo publicar para los demás (error "+r.status+").";
-  localStorage.setItem("k86",k);S.upd=(await r.json()).upd;save();render();return"Publicado: todos los usuarios verán estos datos."}catch(e){return"No se pudo publicar para los demás: sin conexión con el servidor."}}
-render();pull();setInterval(pull,20000);
+// ---- Datos compartidos: datos.json en el mismo repositorio ----
+let busy=0;
+async function pull(force){if(busy&&!force)return;try{const r=await fetch("datos.json?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const d=await r.json();if(d&&d.items&&d.upd>(S.upd||0)){S=d;save();render()}}catch(e){}}
+$("#bj").onclick=()=>dl(new Blob([JSON.stringify(S)],{type:"application/json"}),"datos.json");
+render();pull();setInterval(pull,60000);
 </script></body></html>
